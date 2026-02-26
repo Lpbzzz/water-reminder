@@ -1,0 +1,25 @@
+appId: com.waterreminder.app
+productName: Water Reminder
+copyright: Copyright © 2024
+
+directories:
+  output: release
+  buildResources: assets
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+
+mac:
+  category: public.app-category.health-fitness
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: entitlements.mac.plist
+  entitlementsInherit: entitlements.mac.plist
+
+dmg:
+  artifactName: ${productName}-${version}-${arch}.dmg
+
+# macOS 权限配置
+entitlements:
+  - com.apple.security.network.client
