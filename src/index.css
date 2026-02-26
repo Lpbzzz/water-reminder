@@ -1,5 +1,100 @@
 @import "tailwindcss";
 
+/* 设计系统：色彩方案 */
+:root {
+  /* 主色系 - 活力橙 */
+  --color-primary: #FF6B35;
+  --color-primary-hover: #FF5722;
+  --color-primary-light: #FFF5EB;
+
+  /* 辅助色 - 暖橙 */
+  --color-secondary: #E67E22;
+  --color-secondary-dark: #D35400;
+
+  /* 中性色 */
+  --color-bg-base: #FFF5EB;
+  --color-bg-card: #FDF8F4;
+  --color-bg-elevated: #FFFFFF;
+  --color-border: rgba(255, 107, 53, 0.2);
+  --color-border-light: rgba(255, 107, 53, 0.1);
+
+  /* 文字色 */
+  --color-text-primary: #333333;
+  --color-text-secondary: #666666;
+  --color-text-muted: #999999;
+  --color-text-inverse: #FFFFFF;
+
+  /* 间距系统 - 8px 栅格 */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+
+  /* 圆角 */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.07);
+  --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+  --shadow-primary: 0 4px 12px rgba(255, 107, 53, 0.25);
+}
+
 #root {
   height: 100vh;
+}
+
+/* 字体系统 */
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 等宽数字 - 用于倒计时等对齐场景 */
+.font-tabular-nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+/* 滚动条始终占位，避免展开收缩时宽度抖动 */
+.overflow-y-auto {
+  overflow-y: scroll;
+}
+
+/* 美化滚动条 */
+.overflow-y-auto::-webkit-scrollbar {
+  width: 6px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb {
+  background: rgba(255, 107, 53, 0.25);
+  border-radius: 3px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 107, 53, 0.4);
+}
+
+/* 按钮交互状态 */
+.btn-primary {
+  transition: all 0.15s ease;
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  box-shadow: 0 4px 8px rgba(255, 107, 53, 0.3);
+}
+
+/* 卡片悬浮效果 */
+.card-interactive:hover {
+  box-shadow: var(--shadow-md);
 }

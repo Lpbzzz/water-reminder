@@ -51,7 +51,7 @@ function App() {
   }
 
   return (
-    <div className="h-full flex flex-col select-none [-webkit-user-select:none]">
+    <div className="h-full flex flex-col select-none [-webkit-user-select:none]" style={{ background: 'linear-gradient(to bottom, #FFF5EB, #FFEEE0)' }}>
       <Header onClose={handleClose} />
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden [-webkit-app-region:no-drag]">

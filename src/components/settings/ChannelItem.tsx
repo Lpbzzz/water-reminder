@@ -12,15 +12,29 @@ interface ChannelItemProps {
 
 export function ChannelItem({ emoji, name, enabled, onToggle, children }: ChannelItemProps) {
   return (
-    <div className="border border-gray-200 bg-white rounded-lg overflow-hidden">
-      <div onClick={onToggle} className="flex items-center justify-between px-3 py-2.5 cursor-pointer [-webkit-app-region:no-drag] hover:bg-gray-50">
+    <div
+      className="rounded-xl overflow-hidden transition-all duration-150"
+      style={{
+        background: enabled ? 'var(--color-primary-light)' : 'rgba(0, 0, 0, 0.02)'
+      }}
+    >
+      <div
+        onClick={onToggle}
+        className="flex items-center justify-between px-3 py-3 cursor-pointer [-webkit-app-region:no-drag] transition-colors duration-150"
+        onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(0, 0, 0, 0.03)'}
+        onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
+      >
         <div className="flex items-center gap-2">
-          <span>{emoji}</span>
-          <span className="text-sm text-gray-700">{name}</span>
+          <span className="text-lg">{emoji}</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>{name}</span>
         </div>
         <ToggleSwitch enabled={enabled} />
       </div>
-      {enabled && children && <div className="px-3 pb-3 pt-2 border-t border-gray-100">{children}</div>}
+      {enabled && children && (
+        <div className="px-3 pb-3 pt-2" style={{ borderTop: '1px solid var(--color-border-light)', background: 'rgba(255, 255, 255, 0.5)' }}>
+          {children}
+        </div>
+      )}
     </div>
   );
 }
@@ -33,5 +47,13 @@ interface WebhookInputProps {
 }
 
 export function WebhookInput({ value, placeholder, onChange, onBlur }: WebhookInputProps) {
-  return <Input value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} onBlur={onBlur} className="w-full" />;
+  return (
+    <Input
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
+      className="w-full"
+    />
+  );
 }
