@@ -85,7 +85,16 @@ async function sendReminder(mainWindow: BrowserWindow | null): Promise<void> {
 
 // 获取下次提醒倒计时（秒）
 export function getNextReminderCountdown(): number | null {
-  if (!nextReminderTime) {
+  const config = getConfig();
+  
+  if (!config.reminder.enabled) {
+    return null;
+  }
+  
+  const now = new Date();
+  
+  // 如果 nextReminderTime 不存在，或者已经过期，或者超过24小时，重新计算
+  if (!nextReminderTime || nextReminderTime.getTime() <= now.getTime()) {
     nextReminderTime = calculateNextReminderTime();
   }
   
@@ -93,8 +102,18 @@ export function getNextReminderCountdown(): number | null {
     return null;
   }
   
-  const now = new Date();
   const diff = nextReminderTime.getTime() - now.getTime();
+  
+  // 如果倒计时仍然为负数或过大（超过24小时），说明时间范围设置有问题，返回默认间隔
+  if (diff < 0) {
+    // 返回默认间隔作为倒计时
+    return config.reminder.interval * 60;
+  }
+  
+  if (diff > 24 * 60 * 60 * 1000) {
+    // 超过24小时，返回默认间隔
+    return config.reminder.interval * 60;
+  }
   
   return Math.max(0, Math.floor(diff / 1000));
 }
@@ -137,4 +156,20 @@ export function restartScheduler(mainWindow: BrowserWindow | null): void {
 // 立即触发提醒
 export async function triggerNow(mainWindow: BrowserWindow | null): Promise<void> {
   await sendReminder(mainWindow);
+}
+
+// 重置倒计时（重新计算下次提醒时间）
+export function resetCountdown(): number {
+  const config = getConfig();
+  nextReminderTime = null;
+  lastReminderTime = null;
+  
+  // 设置下次提醒时间为当前时间 + 间隔
+  const now = new Date();
+  nextReminderTime = new Date(now.getTime() + config.reminder.interval * 60 * 1000);
+  
+  console.log('倒计时已重置，下次提醒时间:', nextReminderTime?.toLocaleTimeString());
+  
+  // 返回完整的间隔时间（秒）
+  return config.reminder.interval * 60;
 }

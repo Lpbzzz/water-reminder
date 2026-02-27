@@ -38,8 +38,20 @@ const electronAPI = {
   minimizeWindow: (): Promise<void> => ipcRenderer.invoke("window-minimize"),
   closeWindow: (): Promise<void> => ipcRenderer.invoke("window-close"),
 
+  // 悬浮球切换
+  switchToFloating: (): Promise<void> => ipcRenderer.invoke("switch-to-floating"),
+  switchToMain: (): Promise<void> => ipcRenderer.invoke("switch-to-main"),
+  getFloatingMode: (): Promise<boolean> => ipcRenderer.invoke("get-floating-mode"),
+
   // 获取倒计时
   getCountdown: (): Promise<number | null> => ipcRenderer.invoke("get-countdown"),
+  
+  // 重置倒计时
+  resetCountdown: (): Promise<void> => ipcRenderer.invoke("reset-countdown"),
+
+  // 设置悬浮球位置
+  setFloatingPosition: (x: number, y: number): Promise<void> => 
+    ipcRenderer.invoke("set-floating-position", x, y),
 
   // 监听事件
   onCountUpdated: (callback: (count: number) => void) => {
@@ -47,6 +59,9 @@ const electronAPI = {
   },
   onTriggerReminder: (callback: () => void) => {
     ipcRenderer.on("trigger-reminder", () => callback());
+  },
+  onUpdateCountdown: (callback: (seconds: number) => void) => {
+    ipcRenderer.on("update-countdown", (_, seconds) => callback(seconds));
   },
 
   // 移除监听

@@ -12,11 +12,24 @@ import {
   TimeRangeInput,
 } from '@/components/settings';
 import { ProgressCard, CountdownCard } from '@/components/progress';
+import { FloatingBall } from '@/components/floating';
 import { useConfig, useCountdown, useActionState } from '@/hooks';
 import { CHANNEL_CONFIGS } from '@/constants';
 import type { WebhookChannelConfig } from '@/types';
 
 function App() {
+  // 检查是否是悬浮球模式
+  const isFloatingMode = window.location.hash === '#floating';
+
+  // 悬浮球模式直接返回悬浮球组件
+  if (isFloatingMode) {
+    return <FloatingBall />;
+  }
+
+  return <MainWindow />;
+}
+
+function MainWindow() {
   const {
     config,
     updateConfig,
@@ -34,6 +47,10 @@ function App() {
     window.electronAPI?.minimizeWindow();
   }, []);
 
+  const handleSwitchToFloating = useCallback(async () => {
+    await window.electronAPI?.switchToFloating();
+  }, []);
+
   const handleTriggerReminder = useCallback(async () => {
     await executeWithLoading(async () => {
       await window.electronAPI?.triggerReminder();
@@ -46,13 +63,17 @@ function App() {
     });
   }, [executeWithTesting]);
 
+  const handleResetCountdown = useCallback(async () => {
+    await window.electronAPI?.resetCountdown();
+  }, []);
+
   if (!config) {
     return <Loading />;
   }
 
   return (
     <div className="h-full flex flex-col select-none [-webkit-user-select:none]" style={{ background: 'linear-gradient(to bottom, #FFF5EB, #FFEEE0)' }}>
-      <Header onClose={handleClose} />
+      <Header onClose={handleClose} onSwitchToFloating={handleSwitchToFloating} />
 
       <div className="flex-1 overflow-y-auto overflow-x-hidden [-webkit-app-region:no-drag]">
         <ProgressCard
@@ -65,6 +86,7 @@ function App() {
           <CountdownCard
             countdown={countdown}
             totalInterval={config.reminder.interval}
+            onReset={handleResetCountdown}
           />
         )}
 
