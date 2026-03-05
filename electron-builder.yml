@@ -6,6 +6,8 @@ directories:
   output: release
   buildResources: assets
 
+disableDefaultIgnoredFiles: true
+
 files:
   - dist/**/*
   - dist-electron/**/*
@@ -19,7 +21,3 @@ mac:
 
 dmg:
   artifactName: ${productName}-${version}-${arch}.dmg
-
-# macOS 权限配置
-entitlements:
-  - com.apple.security.network.client

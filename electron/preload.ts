@@ -50,7 +50,7 @@ const electronAPI = {
   resetCountdown: (): Promise<void> => ipcRenderer.invoke("reset-countdown"),
 
   // 设置悬浮球位置
-  setFloatingPosition: (x: number, y: number): Promise<void> => 
+  setFloatingPosition: (x: number, y: number): Promise<void> =>
     ipcRenderer.invoke("set-floating-position", x, y),
 
   // 监听事件
@@ -62,6 +62,9 @@ const electronAPI = {
   },
   onUpdateCountdown: (callback: (seconds: number) => void) => {
     ipcRenderer.on("update-countdown", (_, seconds) => callback(seconds));
+  },
+  onResetHoverState: (callback: () => void) => {
+    ipcRenderer.on("reset-hover-state", () => callback());
   },
 
   // 移除监听

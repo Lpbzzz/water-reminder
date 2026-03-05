@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, nativeTheme, Notification, screen } from "
 import path from "path";
 import { fileURLToPath } from "url";
 import { createTray } from "./tray.js";
-import { startScheduler, stopScheduler, triggerNow, getNextReminderCountdown, resetCountdown } from "./scheduler.js";
+import { startScheduler, stopScheduler, triggerNow, getNextReminderCountdown, resetCountdown, startCountdownPush, stopCountdownPush } from "./scheduler.js";
 import { getConfig, setConfig, resetCount } from "./store.js";
 import { sendAllNotifications, sendSystemNotification } from "./notifier.js";
 import type { AppConfig } from "./types.js";
@@ -11,8 +11,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let mainWindow: BrowserWindow | null = null;
 let floatingWindow: BrowserWindow | null = null;
-let countdownUpdateTimer: NodeJS.Timeout | null = null;
 let isFloatingMode = false;
+// 统一的窗口中心点坐标（两个窗口共用这个位置）
+let windowCenterPosition: { x: number; y: number } | null = null;
 
 // 动画参数
 const ANIMATION_DURATION = 250;
@@ -37,7 +38,7 @@ function createWindow(): BrowserWindow {
       nodeIntegration: false,
     },
   });
-
+// 90720630000
   // 开发模式
   if (process.env.NODE_ENV === "development") {
     mainWindow.loadURL("http://localhost:5173");
@@ -55,6 +56,28 @@ function createWindow(): BrowserWindow {
       }
     });
   }
+
+  // 监听主窗口移动，更新统一中心点位置
+  mainWindow.on("move", () => {
+    if (mainWindow) {
+      const bounds = mainWindow.getBounds();
+      windowCenterPosition = {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      };
+    }
+  });
+
+  // 监听主窗口显示，更新统一中心点位置
+  mainWindow.on("show", () => {
+    if (mainWindow) {
+      const bounds = mainWindow.getBounds();
+      windowCenterPosition = {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      };
+    }
+  });
 
   mainWindow.on("closed", () => {
     mainWindow = null;
@@ -97,6 +120,17 @@ function createFloatingWindow(): BrowserWindow | null {
     floatingWindow.loadFile(path.join(__dirname, "../dist/index.html"), { hash: "floating" });
   }
 
+  // 监听悬浮球移动，更新统一中心点位置
+  floatingWindow.on("move", () => {
+    if (floatingWindow) {
+      const bounds = floatingWindow.getBounds();
+      windowCenterPosition = {
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2,
+      };
+    }
+  });
+
   floatingWindow.on("closed", () => {
     floatingWindow = null;
   });
@@ -126,94 +160,330 @@ function getFloatingPosition(): { x: number; y: number } {
 }
 
 // 切换到悬浮球模式（带动画）
-function switchToFloatingMode(): void {
+async function switchToFloatingMode(): Promise<void> {
   if (isFloatingMode || !mainWindow) return;
-  isFloatingMode = true;
 
-  const { workAreaSize } = screen.getPrimaryDisplay();
-  
-  // 获取主窗口当前位置和大小
   const mainBounds = mainWindow.getBounds();
-  const mainCenter = {
+
+  // 保存主窗口中心点作为统一位置
+  windowCenterPosition = {
     x: mainBounds.x + mainBounds.width / 2,
     y: mainBounds.y + mainBounds.height / 2,
   };
 
-  // 计算悬浮球位置（基于主窗口中心）
+  isFloatingMode = true;
+
+  const { workAreaSize } = screen.getPrimaryDisplay();
+
+  // 计算悬浮球位置（基于中心点）
   const floatingPos = {
-    x: Math.round(mainCenter.x - FLOATING_SIZE.width / 2),
-    y: Math.round(mainCenter.y - FLOATING_SIZE.height / 2),
+    x: Math.round(windowCenterPosition.x - FLOATING_SIZE.width / 2),
+    y: Math.round(windowCenterPosition.y - FLOATING_SIZE.height / 2),
   };
 
   // 确保悬浮球位置在屏幕内
-  floatingPos.x = Math.max(0, Math.min(floatingPos.x, workAreaSize.width - FLOATING_SIZE.width));
-  floatingPos.y = Math.max(0, Math.min(floatingPos.y, workAreaSize.height - FLOATING_SIZE.height));
+  const clampedFloatingPos = {
+    x: Math.max(0, Math.min(floatingPos.x, workAreaSize.width - FLOATING_SIZE.width)),
+    y: Math.max(0, Math.min(floatingPos.y, workAreaSize.height - FLOATING_SIZE.height)),
+  };
+
+  // 更新中心点位置（如果悬浮球位置被调整）
+  windowCenterPosition = {
+    x: clampedFloatingPos.x + FLOATING_SIZE.width / 2,
+    y: clampedFloatingPos.y + FLOATING_SIZE.height / 2,
+  };
 
   // 创建悬浮球窗口（如果不存在）
   if (!floatingWindow) {
     createFloatingWindow();
   }
 
-  // 设置悬浮球初始位置（主窗口中心）
-  floatingWindow?.setPosition(floatingPos.x, floatingPos.y);
-  
-  // 动画：主窗口缩小到悬浮球大小
-  animateWindow(mainWindow, mainBounds, {
-    x: floatingPos.x,
-    y: floatingPos.y,
-    width: FLOATING_SIZE.width,
-    height: FLOATING_SIZE.height,
+  // 等待悬浮球窗口内容加载完成
+  await new Promise<void>((resolve) => {
+    if (floatingWindow?.webContents.isLoading()) {
+      floatingWindow.webContents.once('did-finish-load', () => resolve());
+    } else {
+      resolve();
+    }
+  });
+
+  // 设置悬浮球位置，先透明显示
+  floatingWindow?.setPosition(clampedFloatingPos.x, clampedFloatingPos.y);
+  floatingWindow?.setOpacity(0);
+  floatingWindow?.show();
+
+  // 主窗口淡出，然后缩小到悬浮球位置
+  animateWindowShrink(mainWindow, floatingWindow!, {
+    targetX: windowCenterPosition.x,
+    targetY: windowCenterPosition.y,
   }, () => {
-    // 动画完成后
     mainWindow?.hide();
     mainWindow?.setSize(MAIN_SIZE.width, MAIN_SIZE.height);
-    
-    // 显示悬浮球
-    floatingWindow?.show();
-    startCountdownUpdate();
+    mainWindow?.setOpacity(1);
   });
+}
+
+// 交叉淡入淡出动画
+function animateCrossFade(
+  fromWin: BrowserWindow,
+  toWin: BrowserWindow,
+  duration: number,
+  onComplete?: () => void
+): void {
+  const startTime = Date.now();
+
+  function step() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
+    // easeOutQuart
+    const eased = 1 - Math.pow(1 - progress, 4);
+
+    try {
+      fromWin.setOpacity(1 - eased);
+      toWin.setOpacity(eased);
+    } catch {
+      return;
+    }
+
+    if (progress < 1) {
+      setImmediate(step);
+    } else {
+      onComplete?.();
+    }
+  }
+
+  step();
+}
+
+// 窗口收缩动画：主窗口缩小并淡出到悬浮球位置
+function animateWindowShrink(
+  fromWin: BrowserWindow,
+  toWin: BrowserWindow,
+  target: { targetX: number; targetY: number },
+  onComplete?: () => void
+): void {
+  const fromBounds = fromWin.getBounds();
+  const startTime = Date.now();
+  const duration = 250;
+
+  // 确保目标窗口初始透明
+  toWin.setOpacity(0);
+
+  function step() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
+    // easeOutQuart - 快速收缩效果
+    const eased = 1 - Math.pow(1 - progress, 4);
+
+    // 计算当前位置和大小：从原始大小收缩到悬浮球大小
+    const currentWidth = Math.round(fromBounds.width - (fromBounds.width - FLOATING_SIZE.width) * eased);
+    const currentHeight = Math.round(fromBounds.height - (fromBounds.height - FLOATING_SIZE.height) * eased);
+
+    // 计算位置：保持中心点向目标位置移动
+    const fromCenterX = fromBounds.x + fromBounds.width / 2;
+    const fromCenterY = fromBounds.y + fromBounds.height / 2;
+    const currentCenterX = fromCenterX + (target.targetX - fromCenterX) * eased;
+    const currentCenterY = fromCenterY + (target.targetY - fromCenterY) * eased;
+    const currentX = Math.round(currentCenterX - currentWidth / 2);
+    const currentY = Math.round(currentCenterY - currentHeight / 2);
+
+    try {
+      // 淡出效果
+      fromWin.setOpacity(1 - eased);
+      toWin.setOpacity(eased);
+
+      fromWin.setBounds({
+        x: currentX,
+        y: currentY,
+        width: currentWidth,
+        height: currentHeight,
+      });
+    } catch {
+      return;
+    }
+
+    if (progress < 1) {
+      setImmediate(step);
+    } else {
+      onComplete?.();
+    }
+  }
+
+  step();
 }
 
 // 切换到主窗口模式（带动画）
 function switchToMainWindow(): void {
-  console.log(`switchToMainWindow called, isFloatingMode: ${isFloatingMode}, floatingWindow: ${!!floatingWindow}, mainWindow: ${!!mainWindow}`);
-  
   if (!isFloatingMode || !floatingWindow || !mainWindow) {
-    console.log('switchToMainWindow aborted: conditions not met');
     return;
   }
   isFloatingMode = false;
 
-  stopCountdownUpdate();
-
   const floatingBounds = floatingWindow.getBounds();
+
+  // 使用悬浮球的中心点作为统一位置（如果拖动过悬浮球）
   const floatingCenter = {
     x: floatingBounds.x + floatingBounds.width / 2,
     y: floatingBounds.y + floatingBounds.height / 2,
   };
 
-  // 计算主窗口位置（基于悬浮球中心）
-  const mainPos = {
-    x: Math.round(floatingCenter.x - MAIN_SIZE.width / 2),
-    y: Math.round(floatingCenter.y - MAIN_SIZE.height / 2),
+  // 更新统一中心点位置
+  windowCenterPosition = { ...floatingCenter };
+
+  // 计算主窗口目标位置（基于中心点）
+  const mainTargetPos = {
+    x: Math.round(windowCenterPosition.x - MAIN_SIZE.width / 2),
+    y: Math.round(windowCenterPosition.y - MAIN_SIZE.height / 2),
   };
 
-  // 设置主窗口初始位置和大小（悬浮球位置，悬浮球大小）
-  mainWindow?.setPosition(floatingBounds.x, floatingBounds.y);
+  // 设置主窗口初始状态：小尺寸、居中在悬浮球位置、透明
+  mainWindow?.setPosition(
+    Math.round(floatingCenter.x - FLOATING_SIZE.width / 2),
+    Math.round(floatingCenter.y - FLOATING_SIZE.height / 2)
+  );
   mainWindow?.setSize(FLOATING_SIZE.width, FLOATING_SIZE.height);
-  
-  // 隐藏悬浮球，显示主窗口
-  floatingWindow?.hide();
+  mainWindow?.setOpacity(0);
   mainWindow?.show();
 
-  // 动画：主窗口从悬浮球大小放大到正常大小
-  animateWindow(mainWindow!, 
-    { x: floatingBounds.x, y: floatingBounds.y, width: FLOATING_SIZE.width, height: FLOATING_SIZE.height },
-    { x: mainPos.x, y: mainPos.y, width: MAIN_SIZE.width, height: MAIN_SIZE.height },
-    () => {
-      mainWindow?.focus();
+  // 悬浮球淡出 + 主窗口展开并淡入（从悬浮球中心展开到最终位置）
+  animateWindowExpandFromCenter(floatingWindow!, mainWindow!, floatingCenter, mainTargetPos, () => {
+    floatingWindow?.hide();
+    mainWindow?.focus();
+  });
+}
+
+// 窗口淡入动画
+function animateFadeIn(win: BrowserWindow, duration: number, onComplete?: () => void): void {
+  const startTime = Date.now();
+
+  function step() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+    
+    // easeOutQuart
+    const eased = 1 - Math.pow(1 - progress, 4);
+    
+    try {
+      win.setOpacity(eased);
+    } catch {
+      return;
     }
-  );
+
+    if (progress < 1) {
+      setImmediate(step);
+    } else {
+      onComplete?.();
+    }
+  }
+
+  step();
+}
+
+// 窗口展开动画：从悬浮球位置展开到主窗口
+function animateWindowExpand(
+  fromWin: BrowserWindow,
+  toWin: BrowserWindow,
+  targetPos: { x: number; y: number },
+  onComplete?: () => void
+): void {
+  const startTime = Date.now();
+  const duration = 250;
+
+  function step() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
+    // easeOutQuart - 快速展开效果
+    const eased = 1 - Math.pow(1 - progress, 4);
+
+    // 计算当前位置和大小（从小尺寸展开到大尺寸）
+    const startWidth = FLOATING_SIZE.width;
+    const startHeight = FLOATING_SIZE.height;
+    const currentWidth = Math.round(startWidth + (MAIN_SIZE.width - startWidth) * eased);
+    const currentHeight = Math.round(startHeight + (MAIN_SIZE.height - startHeight) * eased);
+
+    // 计算位置（保持中心对齐）
+    const currentX = Math.round(targetPos.x - currentWidth / 2);
+    const currentY = Math.round(targetPos.y - currentHeight / 2);
+
+    try {
+      // 淡入淡出效果
+      fromWin.setOpacity(1 - eased);
+      toWin.setOpacity(eased);
+
+      toWin.setBounds({
+        x: currentX,
+        y: currentY,
+        width: currentWidth,
+        height: currentHeight,
+      });
+    } catch {
+      return;
+    }
+
+    if (progress < 1) {
+      setImmediate(step);
+    } else {
+      onComplete?.();
+    }
+  }
+
+  step();
+}
+
+// 窗口展开动画：从悬浮球中心展开到主窗口最终位置
+function animateWindowExpandFromCenter(
+  fromWin: BrowserWindow,
+  toWin: BrowserWindow,
+  fromCenter: { x: number; y: number },
+  finalPos: { x: number; y: number },
+  onComplete?: () => void
+): void {
+  const startTime = Date.now();
+  const duration = 250;
+
+  function step() {
+    const elapsed = Date.now() - startTime;
+    const progress = Math.min(elapsed / duration, 1);
+
+    // easeOutQuart - 快速展开效果
+    const eased = 1 - Math.pow(1 - progress, 4);
+
+    // 计算当前位置和大小（从小尺寸展开到大尺寸）
+    const currentWidth = Math.round(FLOATING_SIZE.width + (MAIN_SIZE.width - FLOATING_SIZE.width) * eased);
+    const currentHeight = Math.round(FLOATING_SIZE.height + (MAIN_SIZE.height - FLOATING_SIZE.height) * eased);
+
+    // 计算中心位置：从悬浮球中心移动到最终位置中心
+    const currentCenterX = fromCenter.x + (finalPos.x + MAIN_SIZE.width / 2 - fromCenter.x) * eased;
+    const currentCenterY = fromCenter.y + (finalPos.y + MAIN_SIZE.height / 2 - fromCenter.y) * eased;
+    const currentX = Math.round(currentCenterX - currentWidth / 2);
+    const currentY = Math.round(currentCenterY - currentHeight / 2);
+
+    try {
+      // 淡入淡出效果
+      fromWin.setOpacity(1 - eased);
+      toWin.setOpacity(eased);
+
+      toWin.setBounds({
+        x: currentX,
+        y: currentY,
+        width: currentWidth,
+        height: currentHeight,
+      });
+    } catch {
+      return;
+    }
+
+    if (progress < 1) {
+      setImmediate(step);
+    } else {
+      onComplete?.();
+    }
+  }
+
+  step();
 }
 
 // 窗口动画
@@ -265,26 +535,6 @@ function getFloatingMode(): boolean {
   return isFloatingMode;
 }
 
-// 启动倒计时更新
-function startCountdownUpdate(): void {
-  stopCountdownUpdate();
-  
-  countdownUpdateTimer = setInterval(() => {
-    const countdown = getNextReminderCountdown();
-    if (floatingWindow && countdown !== null) {
-      floatingWindow.webContents.send("update-countdown", countdown);
-    }
-  }, 1000);
-}
-
-// 停止倒计时更新
-function stopCountdownUpdate(): void {
-  if (countdownUpdateTimer) {
-    clearInterval(countdownUpdateTimer);
-    countdownUpdateTimer = null;
-  }
-}
-
 // 设置 IPC 处理器
 function setupIpcHandlers(): void {
   ipcMain.handle("get-config", () => {
@@ -316,13 +566,21 @@ function setupIpcHandlers(): void {
 
   ipcMain.handle("trigger-reminder", async () => {
     await triggerNow(mainWindow);
+    // 重置倒计时
+    const newCountdown = resetCountdown();
+    mainWindow?.webContents.send("update-countdown", newCountdown);
+    floatingWindow?.webContents.send("update-countdown", newCountdown);
   });
 
   ipcMain.handle("window-minimize", () => {
+    // 隐藏前重置鼠标状态，避免 hover 样式残留
+    mainWindow?.webContents.send("reset-hover-state");
     mainWindow?.hide();
   });
 
   ipcMain.handle("window-close", () => {
+    // 隐藏前重置鼠标状态，避免 hover 样式残留
+    mainWindow?.webContents.send("reset-hover-state");
     mainWindow?.hide();
   });
 
@@ -352,6 +610,11 @@ function setupIpcHandlers(): void {
 
   ipcMain.handle("set-floating-position", (_, x: number, y: number) => {
     floatingWindow?.setPosition(x, y);
+    // 更新统一的中心点位置
+    windowCenterPosition = {
+      x: x + FLOATING_SIZE.width / 2,
+      y: y + FLOATING_SIZE.height / 2,
+    };
   });
 }
 
@@ -376,6 +639,8 @@ app.whenReady().then(async () => {
   createTray(mainWindow);
   setupIpcHandlers();
   startScheduler(mainWindow);
+  // 启动倒计时推送（每秒推送到所有活跃窗口）
+  startCountdownPush(mainWindow, floatingWindow);
 
   // 首次运行提示
   const config = getConfig();
@@ -407,7 +672,7 @@ app.on("window-all-closed", () => {
 // 退出前清理
 app.on("before-quit", () => {
   stopScheduler();
-  stopCountdownUpdate();
+  stopCountdownPush();
 });
 
 // 禁止多开

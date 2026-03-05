@@ -45,8 +45,14 @@ export function createTray(mainWindow: BrowserWindow | null): Tray {
       label: "显示设置",
       click: () => {
         if (mainWindow) {
+          // 重置 hover 状态，避免样式残留
+          mainWindow.webContents.send("reset-hover-state");
           mainWindow.show();
           mainWindow.focus();
+          // 更新统一的中心点位置
+          const bounds = mainWindow.getBounds();
+          // 注意：这里需要通过 main.ts 中的全局变量更新，所以发送一个消息
+          // 实际上我们在 main.ts 的 move 事件中已经处理了
         }
       },
     },

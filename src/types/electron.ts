@@ -36,6 +36,8 @@ export interface ElectronAPI {
   onTriggerReminder: (callback: () => void) => void;
   /** 监听倒计时更新 */
   onUpdateCountdown: (callback: (seconds: number) => void) => void;
+  /** 监听重置 hover 状态（窗口隐藏前） */
+  onResetHoverState: (callback: () => void) => void;
   /** 移除所有监听器 */
   removeAllListeners: (channel: string) => void;
 }

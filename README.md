@@ -1,73 +1,99 @@
-# React + TypeScript + Vite
+# 💧 喝水提醒助手
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+一个简洁优雅的 macOS Electron 桌面应用，定时提醒你喝水，保持健康的生活习惯。
 
-Currently, two official plugins are available:
+## ✨ 功能特性
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- **⏰ 定时提醒** - 自定义提醒间隔和时间范围
+- **🔵 悬浮球模式** - 最小化为桌面悬浮球，实时显示倒计时
+- **🔔 多渠道通知** - 支持系统通知、企业微信、飞书
+- **📊 今日统计** - 记录今日喝水次数
+- **🎨 原生体验** - macOS 原生毛玻璃效果，流畅动画
 
-## React Compiler
+## 📸 截图
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| 主窗口 | 悬浮球 |
+|:---:|:---:|
+| 设置提醒间隔、时间范围、通知渠道 | 实时倒计时、一键展开 |
 
-## Expanding the ESLint configuration
+## 🚀 快速开始
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+### 环境要求
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- macOS 12+
+- Node.js 18+
+- pnpm 8+
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+### 安装与运行
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+# 克隆仓库
+git clone https://github.com/Lpbzzz/water-reminder.git
+cd water-reminder
+
+# 安装依赖
+pnpm install
+
+# 开发模式
+pnpm dev
+
+# 构建
+pnpm build
+
+# 打包 dmg
+pnpm electron:build
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## 📦 下载安装
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+前往 [Releases](https://github.com/Lpbzzz/water-reminder/releases) 页面下载最新的 `.dmg` 安装包。
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## 🛠 技术栈
+
+| 类别 | 技术 |
+|------|------|
+| 框架 | Electron 40 + React 19 + TypeScript |
+| 构建 | Vite 7 |
+| UI | Ant Design 6 + Tailwind CSS 4 |
+| 状态 | electron-store |
+| 代码检查 | Biome |
+
+## 📁 项目结构
+
 ```
+water-reminder/
+├── electron/           # Electron 主进程
+│   ├── main.ts         # 窗口管理、IPC
+│   ├── scheduler.ts    # 倒计时管理器
+│   ├── notifier.ts     # 通知发送
+│   └── tray.ts         # 托盘图标
+├── src/                # React 渲染进程
+│   ├── components/     # UI 组件
+│   ├── hooks/          # React Hooks
+│   └── App.tsx         # 应用入口
+└── .github/workflows/  # GitHub Actions
+```
+
+## 🔔 通知配置
+
+### 企业微信
+
+1. 在企业微信管理后台创建群机器人
+2. 获取 Webhook 地址
+3. 在设置页面填入 Webhook
+
+### 飞书
+
+1. 在飞书群组添加自定义机器人
+2. 获取 Webhook 地址和签名密钥（可选）
+3. 在设置页面配置
+
+## 📄 许可证
+
+[MIT](LICENSE)
+
+---
+
+<div align="center">
+Made with ❤️ by <a href="https://github.com/Lpbzzz">Lpbzzz</a>
+</div>

@@ -1,9 +1,24 @@
+import { useState, useEffect } from 'react';
+
 interface HeaderProps {
   onClose: () => void;
   onSwitchToFloating?: () => void;
 }
 
 export function Header({ onClose, onSwitchToFloating }: HeaderProps) {
+  const [closeButtonHover, setCloseButtonHover] = useState(false);
+
+  // 监听重置 hover 状态的消息（窗口隐藏前调用）
+  useEffect(() => {
+    const handler = () => {
+      setCloseButtonHover(false);
+    };
+    window.electronAPI?.onResetHoverState?.(handler);
+    return () => {
+      window.electronAPI?.removeAllListeners?.('reset-hover-state');
+    };
+  }, []);
+
   return (
     <header
       className="flex items-center justify-between px-4 py-2.5 border-b [-webkit-app-region:drag]"
@@ -28,16 +43,11 @@ export function Header({ onClose, onSwitchToFloating }: HeaderProps) {
         {/* 关闭按钮 */}
         <button
           onClick={onClose}
-          className="w-7 h-7 flex items-center justify-center rounded-full cursor-pointer transition-all duration-150"
-          style={{ color: 'var(--color-text-muted)' }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.color = '#EF4444';
-            e.currentTarget.style.background = '#FEF2F2';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.color = 'var(--color-text-muted)';
-            e.currentTarget.style.background = 'transparent';
-          }}
+          className={`w-7 h-7 flex items-center justify-center rounded-full cursor-pointer transition-all duration-150 cursor-pointer ${
+            closeButtonHover ? 'text-[#EF4444] bg-[#FEF2F2]' : 'text-[--color-text-muted] bg-transparent'
+          }`}
+          onMouseEnter={() => setCloseButtonHover(true)}
+          onMouseLeave={() => setCloseButtonHover(false)}
         >
           <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />

@@ -10,9 +10,16 @@ declare global {
       triggerReminder: () => Promise<void>;
       minimizeWindow: () => Promise<void>;
       closeWindow: () => Promise<void>;
+      switchToFloating: () => Promise<void>;
+      switchToMain: () => Promise<void>;
+      getFloatingMode: () => Promise<boolean>;
       getCountdown: () => Promise<number | null>;
+      resetCountdown: () => Promise<void>;
+      setFloatingPosition: (x: number, y: number) => Promise<void>;
       onCountUpdated: (callback: (count: number) => void) => void;
       onTriggerReminder: (callback: () => void) => void;
+      onUpdateCountdown: (callback: (seconds: number) => void) => void;
+      onResetHoverState: (callback: () => void) => void;
       removeAllListeners: (channel: string) => void;
     };
   }
